@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>Vetrova - AI Business Case Study Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    :root{--primary:#4f46e5;--primary-hover:#4338ca;}
+    html,body{height:100%}
+    body{font-family:'Inter',sans-serif;background:#f9fafb;color:#111827;display:flex;flex-direction:column}
+    .chat-container{height:calc(100vh - 180px);flex-grow:1;overflow-y:auto;padding:2rem 1.5rem 1.5rem 1.5rem;background:#f9fafb}
+    .message-animate{animation:messageAppear .3s ease-out}
+    @keyframes messageAppear{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .btn-primary{background:var(--primary);color:#fff;transition:.2s}
+    .btn-primary:hover{background:var(--primary-hover)}
+    .hidden-by-default{display:none}
+    .document{background:#fff;border-radius:.75rem;box-shadow:0 4px 6px -1px rgba(0,0,0,.1);padding:1.5rem;margin-top:1rem}
+    .chat-input{border:1px solid #d1d5db;transition:.2s}
+    .chat-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px rgba(79,70,229,.2)}
+    ::-webkit-scrollbar{width:6px}
+    ::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:6px}
+    .badge{display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .5rem;border-radius:9999px;background:#eef2ff;font-size:.75rem;color:#4338ca}
+
+    /* Modal */
+    .modal-bg {position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;justify-content:center;align-items:center;z-index:50;opacity:0;pointer-events:none;transition:.3s;}
+    .modal-bg.active{opacity:1;pointer-events:auto;}
+    .modal-content {background:#fff;padding:2rem;border-radius:1rem;max-width:400px;width:90%;transform:translateY(-30px);transition:.3s;}
+    .modal-bg.active .modal-content{transform:translateY(0);}
+  </style>
+</head>
+<body>
+  <!-- HEADER -->
+  <header class="bg-white border-b border-gray-200 py-4 px-6">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <img src="c:\Users\mahaveer\Desktop\vetova logo.png" class="rounded-lg" alt="Vetrova logo">
+        <h1 class="text-xl font-bold">Vetrova AI</h1>
+        <span class="badge"><i class="fa-solid fa-bolt"></i><span>Fast Search (Wikipedia)</span></span>
+      </div>
+      <div id="auth-section" class="flex items-center space-x-4">
+        <div id="auth-buttons" class="space-x-2">
+          <button id="show-login-btn" class="px-4 py-2 bg-gray-100 rounded-lg text-sm font-medium hover:bg-gray-200">Log In</button>
+          <button id="show-signup-btn" class="px-4 py-2 btn-primary rounded-lg text-sm font-medium">Sign Up</button>
+        </div>
+        <div id="user-info" class="hidden-by-default items-center space-x-2">
+          <img id="user-avatar" src="https://placehold.co/32x32/cccccc/333333?text=U" class="w-8 h-8 rounded-full" alt="User Avatar">
+          <span id="user-name" class="text-sm font-medium"></span>
+          <button id="sign-out-btn" class="px-3 py-1 bg-red-100 text-red-600 rounded-lg text-sm hover:bg-red-200">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <div id="main-content" class="flex-1 flex flex-col overflow-hidden">
+    <div id="chat-interface" class="flex-1 flex flex-col">
+      <div id="chat-container" class="chat-container">
+        <div class="flex justify-center mb-6">
+          <div class="bg-white rounded-xl shadow-sm p-6 max-w-4xl w-full">
+            <div class="flex items-center mb-4">
+              <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center mr-3">
+                <i class="fas fa-robot text-purple-600"></i>
+              </div>
+              <h2 class="text-lg font-semibold">Vetrova AI</h2>
+            </div>
+            <p class="text-gray-700">Ask about any business/company/case. We fetch summaries fast and show sources.</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button class="example-query px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">Tesla China entry strategy</button>
+              <button class="example-query px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">Netflix pricing model evolution</button>
+              <button class="example-query px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm">Apple vs Samsung patents</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-3">Tip: Hit Enter to send. Click the paper-plane icon also works.</p>
+          </div>
+        </div>
+        <div id="messages-container"></div>
+        <div id="loading-indicator" class="hidden-by-default flex justify-center mb-6">
+          <div class="bg-white rounded-xl shadow-sm p-4 max-w-4xl w-full text-gray-600 flex items-center">
+            <i class="fa-solid fa-spinner fa-spin mr-2"></i>
+            <span class="animate-pulse">Fetching sources...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Query Box -->
+      <div id="input-area" class="border-t border-gray-200 bg-white p-4" style="margin-top:-6rem;">
+        <form id="chat-form" class="max-w-4xl mx-auto flex gap-2">
+          <div class="flex-1 relative">
+            <input id="message-input" class="chat-input w-full p-4 pr-14 rounded-lg" placeholder="Ask any business case study...">
+            <button id="icon-send" type="button" aria-label="Send" class="absolute right-2 bottom-2 p-2 rounded hover:bg-gray-100">
+              <i class="far fa-paper-plane"></i>
+            </button>
+          </div>
+          <button id="send-btn" type="submit" class="btn-primary px-6 py-4 rounded-lg">
+            <i class="fas fa-paper-plane mr-2"></i> Send
+          </button>
+        </form>
+        <div class="max-w-4xl mx-auto mt-2 text-xs text-gray-500 text-center">
+          Results are auto‑summarized from Wikipedia and other sources; always verify.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-gray-200 py-4 px-6 text-center text-gray-500 text-sm">
+    © 2025 Vetrova AI. All rights reserved.
+  </footer>
+
+  <!-- MODAL FOR LOGIN/SIGNUP -->
+  <div id="modal" class="modal-bg">
+    <div class="modal-content">
+      <h2 class="text-xl font-semibold mb-4" id="modal-title">Login</h2>
+      <input type="text" id="modal-name" placeholder="Enter name" class="border border-gray-300 rounded-lg p-3 w-full mb-4">
+      <div class="flex justify-end gap-2">
+        <button id="modal-cancel" class="px-4 py-2 bg-gray-100 rounded-lg hover:bg-gray-200">Cancel</button>
+        <button id="modal-submit" class="px-4 py-2 btn-primary rounded-lg">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = (window.localStorage.getItem('vetrova_api_url')) || 'http://127.0.0.1:5000';
+    const chatForm = document.getElementById('chat-form');
+    const messageInput = document.getElementById('message-input');
+    const messages = document.getElementById('messages-container');
+    const loading = document.getElementById('loading-indicator');
+    const iconSend = document.getElementById('icon-send');
+    const sendBtn = document.getElementById('send-btn');
+    let isSending = false;
+
+    function escapeHtml(str){if(!str&&str!==0)return '';return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+    function isValidUrl(s){try{const u=new URL(s);return ['http:','https:'].includes(u.protocol);}catch(e){return false}}
+
+    function addMessage(htmlOrText,who='assistant',isHtml=false){
+      const wrap=document.createElement('div');
+      wrap.className='message-animate mb-4';
+      const inner=document.createElement('div');
+      inner.className=(who==='user'?'bg-indigo-50':'bg-white')+' rounded-xl shadow-sm p-4 max-w-4xl mx-auto';
+      if(isHtml){inner.innerHTML=htmlOrText;}else{inner.textContent=htmlOrText;}
+      wrap.appendChild(inner);
+      messages.appendChild(wrap);
+      messages.scrollTo({top:messages.scrollHeight,behavior:'smooth'});
+    }
+
+    function showError(errText){addMessage(`Request failed: ${errText}`,'assistant');}
+
+    document.querySelectorAll('.example-query').forEach(btn=>{btn.addEventListener('click',()=>{messageInput.value=btn.textContent;triggerSend();});});
+    iconSend.addEventListener('click',()=>triggerSend());
+    chatForm.addEventListener('submit',e=>{e.preventDefault();triggerSend();});
+
+    async function triggerSend(){
+      const q=(messageInput.value||'').trim();if(!q)return;
+      addMessage(`<div class="text-gray-700"><i class="fa-regular fa-user mr-2"></i>${escapeHtml(q)}</div>`,'user',true);
+      messageInput.value='';if(isSending)return;isSending=true;loading.classList.remove('hidden-by-default');sendBtn.disabled=true;iconSend.disabled=true;
+      try{
+        const res=await fetch(`${API_BASE_URL}/search`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});
+        const data=await res.json();loading.classList.add('hidden-by-default');sendBtn.disabled=false;iconSend.disabled=false;isSending=false;
+        if(!data.case_studies||data.case_studies.length===0){addMessage('No sources found.','assistant');return;}
+        data.case_studies.forEach(study=>addMessage(renderStudy(study),'assistant',true));
+      }catch(err){loading.classList.add('hidden-by-default');sendBtn.disabled=false;iconSend.disabled=false;isSending=false;showError(err.message||String(err));}
+    }
+
+    function renderStudy(study){
+      const title=escapeHtml(study.title||'Untitled');
+      const summary=escapeHtml(study.summary||'');
+      const imageUrl=(study.image_url&&isValidUrl(study.image_url))?study.image_url:'';
+      const contentHtml=study.content||'<p class="text-gray-500">No detailed content available.</p>';
+      const tags=(study.tags||[]).map(t=>`<span class="px-2 py-1 bg-gray-100 rounded-full text-xs mr-1">${escapeHtml(t)}</span>`).join('');
+      const sources=(study.sources||[]).map(s=>`<li><a href="${s.url}" target="_blank" class="text-blue-600 hover:underline">${escapeHtml(s.title||'source')}</a></li>`).join('');
+
+      // Video block with info
+      let videoBlock='';
+      if(study.video && study.video.url && isValidUrl(study.video.url)){
+        let embedUrl=study.video.url;
+        if(study.video.url.includes("youtube.com/watch?v=")) embedUrl=study.video.url.replace("watch?v=","embed/");
+        else if(study.video.url.includes("youtu.be/")) embedUrl=study.video.url.replace("youtu.be/","www.youtube.com/embed/");
+        const videoTitle=escapeHtml(study.video.title||'Suggested Video');
+        const videoDesc=escapeHtml(study.video.description||'');
+        videoBlock=`
+          <div class="mt-4 border-t pt-4">
+            <h4 class="text-md font-semibold mb-1">${videoTitle}</h4>
+            <iframe class="w-full h-64 rounded-lg shadow mb-2" src="${embedUrl}" frameborder="0" allowfullscreen></iframe>
+            <p class="text-gray-600 text-sm">${videoDesc}</p>
+          </div>`;
+      }
+
+      return `
+        <div class="prose max-w-none p-4 border rounded-xl shadow bg-white mb-4">
+          <h3 class="text-xl font-semibold mb-2">${title}</h3>
+          ${imageUrl?`<img src="${imageUrl}" class="w-full h-48 object-cover rounded-lg mb-3">`:''}
+          <p>${summary}</p>
+          <div class="document">${contentHtml}${sources?`<h4 class="mt-4 mb-1">Sources</h4><ul class="list-disc pl-6 text-sm">${sources}</ul>`:''}</div>
+          ${videoBlock}
+          <div class="mt-3">${tags}</div>
+        </div>`;
+    }
+
+    // --- Login/Signup Pop --- 
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalInput = document.getElementById('modal-name');
+    const modalSubmit = document.getElementById('modal-submit');
+    const modalCancel = document.getElementById('modal-cancel');
+
+    document.getElementById('show-login-btn').addEventListener('click',()=>{modalTitle.textContent='Login';modalInput.value='';modal.classList.add('active');});
+    document.getElementById('show-signup-btn').addEventListener('click',()=>{modalTitle.textContent='Sign Up';modalInput.value='';modal.classList.add('active');});
+    modalCancel.addEventListener('click',()=>{modal.classList.remove('active');});
+
+    modalSubmit.addEventListener('click',()=>{
+      const name = modalInput.value.trim() || 'User';
+      localStorage.setItem('vetrova_user', JSON.stringify({name}));
+      document.getElementById('auth-buttons').classList.add('hidden-by-default');
+      const userInfo = document.getElementById('user-info');
+      userInfo.classList.remove('hidden-by-default');
+      document.getElementById('user-name').textContent = name;
+      modal.classList.remove('active');
+    });
+
+    document.getElementById('sign-out-btn').addEventListener('click',()=>{
+      localStorage.removeItem('vetrova_user');
+      document.getElementById('auth-buttons').classList.remove('hidden-by-default');
+      document.getElementById('user-info').classList.add('hidden-by-default');
+    });
+
+    // initialize
+    (function init(){
+      try{
+        const u = JSON.parse(localStorage.getItem('vetrova_user'));
+        if(u && u.name){
+          document.getElementById('auth-buttons').classList.add('hidden-by-default');
+          const userInfo = document.getElementById('user-info');
+          userInfo.classList.remove('hidden-by-default');
+          document.getElementById('user-name').textContent = u.name;
+        }
+      } catch(e){ }
+    })();
+  </script>
+</body>
+</html>
